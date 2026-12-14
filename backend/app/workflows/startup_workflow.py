@@ -1,40 +1,24 @@
-import asyncio
+from __future__ import annotations
 
-from app.agents.idea_agent import startup_idea
-from app.agents.market_agent import market_analysis
-from app.agents.competitor_agent import competitor_analysis
-from app.agents.product_agent import product_plan
+from typing import Any, Dict, Optional
 
-from app.agents.pitch_generator import generate_pitch
-from app.agents.orchestrator_agent import orchestrate_startup
+from app.core.orchestrator import run_verified_blackboard_dag
 
-async def run_startup_workflow(niche):
 
-    startup = startup_idea(niche)
-
-    market, competitor, product = await asyncio.gather(
-        asyncio.to_thread(
-            market_analysis,
-            startup["startup_name"] + " " + startup["solution"]
-        ),
-
-        asyncio.to_thread(
-            competitor_analysis,
-            startup["startup_name"] + " " + startup["solution"]
-        ),
-
-        asyncio.to_thread(
-            product_plan,
-            startup["startup_name"] + " " + startup["solution"]
-        )
+async def run_startup_workflow(
+    niche: str,
+    request_id: str = "",
+    angle: Optional[str] = None,
+    allow_cache: bool = False,
+    user_id: Optional[str] = None,
+    guest_id: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Run the Verified Blackboard DAG workflow and return {workflow, meta}."""
+    return await run_verified_blackboard_dag(
+        niche,
+        request_id=request_id,
+        angle=angle,
+        allow_cache=allow_cache,
+        user_id=user_id,
+        guest_id=guest_id,
     )
-
-    pitch = generate_pitch(startup)
-
-    return {
-        "startup_idea": startup,
-        "market_analysis": market,
-        "competitor_analysis": competitor,
-        "product_plan": product,
-        "pitch": pitch
-    }

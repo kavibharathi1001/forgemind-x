@@ -1,0 +1,54 @@
+name: ForgeMind X CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  backend-test-and-eval:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: forgemind-x/backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install backend dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+      - name: Run pytest
+        run: pytest tests/test_enterprise_workflow.py -v
+      - name: Run Golden-Set Eval Harness (mock)
+        run: python scripts/eval_harness.py --mode mock
+
+  frontend-build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: forgemind-x/frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Install & build frontend
+        run: |
+          npm ci
+          npm run build
+
+  docker-compose-validate:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: forgemind-x
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate docker-compose.prod.yml
+        run: |
+          cp .env.prod.example .env.prod
+          docker compose -f docker-compose.prod.yml config -q

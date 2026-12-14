@@ -1,112 +1,76 @@
-from groq import Groq
-from app.tools.web_search import search_web
-import os
-from dotenv import load_dotenv
+from __future__ import annotations
 
-load_dotenv()
+import asyncio
+from app.core.llm_gateway import llm_gateway
+from app.core.state import MarketAnalysis, MarketSource, WorkflowState
 
-client = Groq(api_key=os.getenv("GROQ_API_KEY"))
 
-def market_analysis(niche):
+async def run_market_agent(
+    state: WorkflowState, repair_feedback: str = ""
+) -> MarketAnalysis:
+    idea = state.startup_idea
+    startup_ctx = f"{idea.startup_name}: {idea.solution}" if idea else state.niche
 
-    web_results = search_web(
-        f"{niche} market size trends competitors opportunities"
-    )
+    if state.evidence_store:
+        formatted_chunks = [
+            f"[{e.provider.upper()}] {e.title}\nURL: {e.url}\nSNIPPET: {e.snippet}"
+            for e in state.evidence_store[:6]
+        ]
+        evidence_block = "\n---\n".join(formatted_chunks)
+        grounding_rule = (
+            "Cite ONLY facts from the verified sources above. "
+            "Tag any unverified extrapolation explicitly as [AI Assumption]."
+        )
+    else:
+        evidence_block = "No live web search results available (degraded research mode)."
+        grounding_rule = (
+            "CRITICAL: No live web sources are available. DO NOT invent TAM/SAM/SOM dollar figures, "
+            "market share percentages, or fake URLs. Clearly label qualitative insights as [AI Assumption]."
+        )
 
-    formatted_results = ""
+    repair_note = f"\n\nVERIFIER REPAIR FEEDBACK (MUST FIX): {repair_feedback}" if repair_feedback else ""
 
-    for r in web_results:
+    prompt = f"""Analyze the market for: {startup_ctx} (Niche: {state.niche})
 
-        if isinstance(r, dict):
+Verified Web Intelligence:
+{evidence_block}
 
-            formatted_results += f"""
-    SOURCE: {r.get('title', '')}
+{grounding_rule}
+Do NOT include any SWOT analysis.
 
-    CONTENT:
-    {r.get('content', '')}
+Provide a concise, high-signal breakdown covering:
+- Market Size & Growth
+- Key Trends
+- Opportunities
+- Risks & Emerging Tech
 
-    URL:
-    {r.get('url', '')}
+Keep under 450 words.{repair_note}"""
 
-    ------------------------
-    """
-
-        else:
-
-            formatted_results += f"""
-    CONTENT:
-    {str(r)}
-
-    ------------------------
-    """
-
-    prompt = f"""
-    You are an expert startup market analyst.
-
-    You are a startup market intelligence analyst.
-
-    Analyze:
-    - market size
-    - trends
-    - competitors
-    - opportunities
-    - risks
-    - emerging technologies
-
-    Use realistic startup language.
-
-    If web data is limited:
-    - provide reasoned analysis
-    - mention assumptions clearly
-
-    Always provide:
-    - TAM/SAM/SOM style thinking
-    - industry trends
-    - adoption drivers
-    - startup opportunities
-
-    Do NOT invent statistics.
-
-    If multiple market estimates conflict:
-    - explain the differences
-    - mention source variation
-
-    Always include:
-    - source-backed insights
-    - realistic competitors
-    - real trends
-
-    Market:
-    {niche}
-
-    Web Research:
-    {formatted_results}
-    """
-
-    response = client.chat.completions.create(
-        model="llama-3.3-70b-versatile",
+    analysis_text = await llm_gateway.complete_text(
+        node="market_agent",
         messages=[
             {
-                "role": "user",
-                "content": prompt
-            }
+                "role": "system",
+                "content": "You are an expert startup market intelligence analyst.",
+            },
+            {"role": "user", "content": prompt},
         ],
-        temperature=0.5,
-        max_tokens=1200
+        tier="primary",
+        temperature=0.35,
+        max_tokens=700,
+        traces=state.trace.llm_calls,
     )
 
-    return {
-        "analysis": response.choices[0].message.content,
+    sources = [
+        MarketSource(title=e.title, url=e.url)
+        for e in state.evidence_store[:6]
+        if e.url
+    ]
+    return MarketAnalysis(analysis=analysis_text.strip(), sources=sources)
 
-        "sources": [
-            {
-                "title": r.get("title", "Unknown"),
-                "url": r.get("url", ""),
-                "content": r.get("content", "")
-            }
-            for r in web_results
-            if isinstance(r, dict)
-        ],
 
-        "raw_results": web_results
-    }
+def market_analysis(niche: str) -> dict:
+    """Legacy compatibility wrapper."""
+    state = WorkflowState(niche=niche)
+    res = asyncio.run(run_market_agent(state))
+    return res.model_dump()
