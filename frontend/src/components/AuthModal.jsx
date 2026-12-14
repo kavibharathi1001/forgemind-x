@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import API from "../services/api";
+import API, { formatErrorMessage } from "../services/api";
 
 const AuthModal = ({ open, onClose, onAuthSuccess }) => {
   const [mode, setMode] = useState("login");
@@ -28,7 +28,7 @@ const AuthModal = ({ open, onClose, onAuthSuccess }) => {
         onClose();
       }
     } catch (err) {
-      setError(err.response?.data?.detail || "Authentication failed.");
+      setError(formatErrorMessage(err, "Authentication failed."));
     } finally {
       setLoading(false);
     }

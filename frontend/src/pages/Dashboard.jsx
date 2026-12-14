@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import jsPDF from "jspdf";
 import html2canvas from "html2canvas";
 import { motion, AnimatePresence } from "framer-motion";
-import API, { API_BASE_URL, getAuthHeaders } from "../services/api";
+import API, { API_BASE_URL, formatErrorMessage, getAuthHeaders } from "../services/api";
 import FormattedReportText from "../components/FormattedReportText";
 import AgentTraceInspector from "../components/AgentTraceInspector";
 import BlueprintSidebar from "../components/BlueprintSidebar";
@@ -210,7 +210,7 @@ const Dashboard = () => {
         ]);
       }
     } catch (err) {
-      setError(err.response?.data?.error || "Founder Copilot failed to respond.");
+      setError(formatErrorMessage(err, "Founder Copilot failed to respond."));
     } finally {
       setCopilotSending(false);
     }
@@ -341,11 +341,7 @@ const Dashboard = () => {
       fetchSessions();
     } catch (err) {
       if (err.response) {
-        setError(
-          err.response.data?.error ||
-            err.response.data?.detail ||
-            "Backend server error."
-        );
+        setError(formatErrorMessage(err, "Backend server error."));
       } else {
         setError("Backend connection failed. Ensure FastAPI is running on port 8000.");
       }

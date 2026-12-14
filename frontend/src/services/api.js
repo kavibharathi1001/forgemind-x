@@ -1,7 +1,24 @@
 import axios from "axios";
 
-export const API_BASE_URL =
-  import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
+const rawApiUrl = (import.meta.env.VITE_API_URL || "http://127.0.0.1:8000")
+  .trim()
+  .replace(/^\[|\]$/g, "")
+  .replace(/\/+$/, "");
+
+export const API_BASE_URL = rawApiUrl || "http://127.0.0.1:8000";
+
+export function formatErrorMessage(err, fallback = "Something went wrong.") {
+  const raw =
+    err?.response?.data?.error ??
+    err?.response?.data?.detail ??
+    err?.message ??
+    fallback;
+  if (typeof raw === "string") return raw;
+  if (raw && typeof raw === "object") {
+    return raw.message || JSON.stringify(raw);
+  }
+  return String(raw ?? fallback);
+}
 
 export function getGuestId() {
   let id = localStorage.getItem("forgemind_guest_id");
