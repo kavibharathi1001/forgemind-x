@@ -7,7 +7,8 @@
 ForgeMind X is an AI-powered startup intelligence platform that transforms a simple business idea, niche, or problem statement into a structured startup blueprint.
 
 It uses **Groq AI-powered inference** and a modular multi-agent architecture to generate startup concepts, analyze markets, study competitors, design MVPs, build product plans, and create investor-ready pitches.
-
+#Live
+https://forgemind-x.vercel.app/
 The goal is simple:
 
 > **Give ForgeMind X an idea. Get a startup blueprint.**
